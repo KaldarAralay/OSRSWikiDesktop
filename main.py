@@ -231,6 +231,58 @@ class AdBlocker:
             }
         })();
         """
+    
+    def get_navigation_script(self):
+        """Return JavaScript code to add simple navigation buttons."""
+        return """
+        (function() {
+            if (document.getElementById('osrs-wiki-nav-bar')) {
+                return;
+            }
+            
+            const navBar = document.createElement('div');
+            navBar.id = 'osrs-wiki-nav-bar';
+            navBar.style.cssText = `
+                position: fixed;
+                top: 5px;
+                right: 5px;
+                display: flex;
+                gap: 5px;
+                z-index: 10000;
+                opacity: 0.7;
+            `;
+            navBar.onmouseenter = function() { this.style.opacity = '1'; };
+            navBar.onmouseleave = function() { this.style.opacity = '0.7'; };
+            
+            function createBtn(text, action) {
+                const btn = document.createElement('button');
+                btn.textContent = text;
+                btn.style.cssText = `
+                    padding: 4px 8px;
+                    background: rgba(0,0,0,0.6);
+                    color: white;
+                    border: none;
+                    border-radius: 3px;
+                    cursor: pointer;
+                    font-size: 12px;
+                `;
+                btn.onclick = action;
+                return btn;
+            }
+            
+            navBar.appendChild(createBtn('←', () => window.history.back()));
+            navBar.appendChild(createBtn('→', () => window.history.forward()));
+            navBar.appendChild(createBtn('⟳', () => window.location.reload()));
+            
+            if (document.body) {
+                document.body.appendChild(navBar);
+            } else {
+                document.addEventListener('DOMContentLoaded', function() {
+                    document.body.appendChild(navBar);
+                });
+            }
+        })();
+        """
 
 def main():
     """Main entry point."""
@@ -240,8 +292,10 @@ def main():
     
     ad_blocker = AdBlocker()
     
-    # Only use ad blocking script
+    # Combine ad blocking and navigation scripts
     blocking_script = ad_blocker.get_blocking_script()
+    navigation_script = ad_blocker.get_navigation_script()
+    combined_script = blocking_script + "\n" + navigation_script
     
     # Create the window
     window = webview.create_window(
@@ -261,7 +315,7 @@ def main():
         def inject_immediately():
             # Try immediate injection
             try:
-                window.evaluate_js(blocking_script)
+                window.evaluate_js(combined_script)
                 print("Initial script injection attempted")
             except:
                 pass
@@ -271,17 +325,18 @@ def main():
             for delay in [0.5, 1, 2, 3, 5]:
                 try:
                     time.sleep(delay)
-                    window.evaluate_js(blocking_script)
-                    print(f"Ad blocker injected at {delay}s")
+                    window.evaluate_js(combined_script)
+                    print(f"Scripts injected at {delay}s")
                 except Exception as e:
                     print(f"Injection failed at {delay}s: {e}")
         
         def inject_periodically():
-            # Keep injecting periodically
+            # Keep injecting periodically (mainly for navigation bar persistence)
             while True:
-                time.sleep(2)
+                time.sleep(3)
                 try:
-                    window.evaluate_js(blocking_script)
+                    # Only inject navigation script periodically (ad blocker runs its own interval)
+                    window.evaluate_js(navigation_script)
                 except:
                     pass
         
